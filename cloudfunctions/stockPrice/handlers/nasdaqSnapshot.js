@@ -29,12 +29,13 @@ function validQuoteCount(body) {
 async function readSnapshot() {
   const result = await collection().get()
   const doc = Array.isArray(result?.data) ? result.data[0] : result?.data
-  return typeof doc?.body === 'string' && validQuoteCount(doc.body) === CODES.length ? doc.body : null
+  return typeof doc?.body === 'string' && validQuoteCount(doc.body) === CODES.length ? doc : null
 }
 
 async function fetchLive() {
   const response = await fetch(`https://qt.gtimg.cn/q=${encodeURIComponent(CODES.join(','))}`, {
     headers: { Referer: 'https://finance.qq.com' },
+    signal: AbortSignal.timeout(10000),
   })
   if (!response.ok) throw new Error(`Tencent upstream error: ${response.status}`)
   const body = new TextDecoder('gbk').decode(await response.arrayBuffer())
@@ -42,39 +43,40 @@ async function fetchLive() {
   return body
 }
 
-async function writeSnapshot(body) {
-  await collection().set({ code: SNAPSHOT_ID, body, updatedAt: db.serverDate() })
+async function writeSnapshot(body, now) {
+  await collection().set({ code: SNAPSHOT_ID, body, fetchedAt: now, updatedAt: db.serverDate() })
 }
 
-function response(body, cached) {
+function response(body) {
   return ok(body, {
     'Content-Type': 'text/plain; charset=utf-8',
-    'Cache-Control': cached ? 'public, max-age=300, stale-while-revalidate=60' : 'no-store',
+    'Cache-Control': 'no-store',
   })
 }
 
-async function nasdaqSnapshotHandler(_params, now = Date.now()) {
+async function nasdaqSnapshotHandler({ forceRefresh } = {}, now = Date.now()) {
   const trading = isTradingSession(now)
   let cached = null
   try {
     cached = await readSnapshot()
   } catch (error) {
     console.warn('[nasdaqSnapshot] DB 读取失败:', error.message)
-    if (!trading) return upstreamError('盘后快照暂不可用')
   }
 
-  if (!trading && cached) return response(cached, true)
+  const age = now - cached?.fetchedAt
+  if (forceRefresh !== 'true' && !trading && cached && age >= 0 && age < 5 * 60_000) {
+    return response(cached.body)
+  }
 
   try {
     const body = await fetchLive()
-    try { await writeSnapshot(body) } catch (error) {
+    try { await writeSnapshot(body, now) } catch (error) {
       console.warn('[nasdaqSnapshot] DB 写入失败:', error.message)
-      if (!trading) throw error
     }
-    return response(body, false)
+    return response(body)
   } catch (error) {
     console.warn('[nasdaqSnapshot] 更新失败:', error.message)
-    return cached ? response(cached, true) : upstreamError('纳指 ETF 行情暂不可用')
+    return cached ? response(cached.body) : upstreamError('纳指 ETF 行情暂不可用')
   }
 }
 

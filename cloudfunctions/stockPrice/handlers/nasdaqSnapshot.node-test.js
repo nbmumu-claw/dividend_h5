@@ -58,7 +58,8 @@ test('trading request writes the complete quote snapshot', async () => {
   assert.equal(upstreamCalls, 1)
 })
 
-test('after close reads database snapshot without Tencent calls', async () => {
+test('after close reads a fresh database snapshot without Tencent calls', async () => {
+  snapshot.fetchedAt = at('2026-11-13T15:59:00')
   const before = upstreamCalls
   const result = await handler({}, at('2026-11-13T16:00:00'))
   assert.equal(result.statusCode, 200)
@@ -73,7 +74,31 @@ test('one-time after-close bootstrap writes a missing database snapshot', async 
   assert.equal(result.statusCode, 200)
   assert.equal(snapshot.body, quoteBody)
   assert.equal(upstreamCalls, before + 1)
-  await handler({}, at('2026-11-13T16:05:00'))
+  await handler({}, at('2026-11-13T16:04:00'))
+  assert.equal(upstreamCalls, before + 1)
+})
+
+test('lunch refresh replaces morning and legacy snapshots', async () => {
+  for (const fetchedAt of [undefined, at('2026-11-13T09:52:00')]) {
+    snapshot = { body: quoteBody, fetchedAt }
+    const before = upstreamCalls
+    await handler({}, at('2026-11-13T12:00:00'))
+    assert.equal(upstreamCalls, before + 1)
+    assert.equal(snapshot.fetchedAt, at('2026-11-13T12:00:00'))
+  }
+})
+
+test('manual refresh bypasses a fresh snapshot outside trading hours', async () => {
+  snapshot = { body: quoteBody, fetchedAt: at('2026-11-13T12:00:00') }
+  const before = upstreamCalls
+  await handler({ forceRefresh: 'true' }, at('2026-11-13T12:01:00'))
+  assert.equal(upstreamCalls, before + 1)
+})
+
+test('snapshot expires exactly five minutes after fetch', async () => {
+  snapshot = { body: quoteBody, fetchedAt: at('2026-11-13T15:00:00') }
+  const before = upstreamCalls
+  await handler({}, at('2026-11-13T15:05:00'))
   assert.equal(upstreamCalls, before + 1)
 })
 

@@ -107,11 +107,11 @@ export default function NasdaqPremium() {
     })}</tr>
   }
 
-  const refresh = useCallback(async () => {
+  const refresh = useCallback(async (forceRefresh = false) => {
     setRefreshing(true)
-    const cached = !isChinaTradingSession() && readNasdaqEtfCache()
+    const cached = !forceRefresh && !isChinaTradingSession() && readNasdaqEtfCache()
     const [etfResult, indexResult, futuresResult] = await Promise.allSettled([
-      cached ? Promise.resolve(cached) : fetchNasdaqEtfSnapshot(), fetchNasdaqMarketQuote('^NDX'), fetchNasdaqMarketQuote('NQ=F'),
+      cached ? Promise.resolve(cached) : fetchNasdaqEtfSnapshot(forceRefresh), fetchNasdaqMarketQuote('^NDX'), fetchNasdaqMarketQuote('NQ=F'),
     ])
     try {
       if (etfResult.status === 'rejected') throw etfResult.reason
@@ -195,7 +195,7 @@ export default function NasdaqPremium() {
 
         <div className="nasdaq-status" role="status">
           <div><span className="nasdaq-status-label">最近行情</span><strong>{timeLabel}</strong><span>北京时间 · ETF 交易时段每 5 分钟更新，盘后使用缓存</span></div>
-          <button type="button" onClick={() => { void refresh(); void refreshPerformance() }} disabled={refreshing || performanceLoading}>{refreshing ? '刷新中…' : '立即刷新'}<span aria-hidden="true">↗</span></button>
+          <button type="button" onClick={() => { void refresh(true); void refreshPerformance() }} disabled={refreshing || performanceLoading}>{refreshing ? '刷新中…' : '立即刷新'}<span aria-hidden="true">↗</span></button>
         </div>
         {error && <p className="nasdaq-error" role="alert">{error}。{available.length ? '当前显示上次成功获取的数据。' : '请稍后重试。'}</p>}
 

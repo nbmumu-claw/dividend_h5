@@ -15,8 +15,8 @@ export async function fetchTxRawQuotes(codes: string[]): Promise<string> {
   if (!res.ok) throw new Error(`行情请求失败：${res.status}`)
   return res.text()
 }
-export async function fetchNasdaqEtfSnapshot(): Promise<string> {
-  const res = await fetch(`${CLOUDBASE_STOCK_PRICE_URL}?action=nasdaqSnapshot`, { cache: 'no-store' })
+export async function fetchNasdaqEtfSnapshot(forceRefresh = false): Promise<string> {
+  const res = await fetch(`${CLOUDBASE_STOCK_PRICE_URL}?action=nasdaqSnapshot&forceRefresh=${forceRefresh}`, { cache: 'no-store', signal: AbortSignal.timeout(15000) })
   if (!res.ok) throw new Error(`ETF 行情请求失败：${res.status}`)
   return res.text()
 }

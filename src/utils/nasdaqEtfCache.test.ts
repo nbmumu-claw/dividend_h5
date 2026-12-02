@@ -24,14 +24,14 @@ beforeEach(() => {
 })
 
 describe('Nasdaq ETF browser snapshot', () => {
-  it('keeps Friday closing quotes through the weekend and expires at Monday opening', () => {
-    writeNasdaqEtfCache(body, at('2026-11-13T15:01:00'))
-    expect(readNasdaqEtfCache(at('2026-11-15T10:00:00'))).toBe(body)
-    expect(readNasdaqEtfCache(at('2026-11-16T09:15:00'))).toBeNull()
+  it('expires snapshots after five minutes, including during lunch', () => {
+    writeNasdaqEtfCache(body, at('2026-11-13T11:30:00'))
+    expect(readNasdaqEtfCache(at('2026-11-13T11:34:59'))).toBe(body)
+    expect(readNasdaqEtfCache(at('2026-11-13T11:35:00'))).toBeNull()
   })
 
   it('does not store incomplete quotes', () => {
-    writeNasdaqEtfCache(body.split('\n')[0], at('2026-11-13T15:01:00'))
+    writeNasdaqEtfCache(body.split('\n')[0], at('2026-11-13T11:30:00'))
     expect(readNasdaqEtfCache(at('2026-11-13T16:00:00'))).toBeNull()
   })
 
