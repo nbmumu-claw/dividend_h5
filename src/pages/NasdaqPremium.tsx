@@ -4,6 +4,7 @@ import { isChinaTradingSession, readNasdaqEtfCache, writeNasdaqEtfCache } from '
 import { fetchNasdaqMarketQuote, formatNasdaqMarketTime, type NasdaqMarketQuote } from '../utils/nasdaqMarket'
 import { nasdaqYtdGap, compareNasdaqFunds, dailyQuoteExtremes, formatQuoteTime, parseNasdaqQuotes, type NasdaqQuote, type NasdaqSort, type NasdaqSortKey } from '../utils/nasdaqPremium'
 import { fetchNasdaqPerformance, performancePeriods, type NasdaqPerformance } from '../utils/nasdaqPerformance'
+import { drawdownPercent, fetchHistoricalHigh } from '../utils/nasdaqDrawdown'
 import './NasdaqPremium.css'
 
 function performanceValue(value: number | null | undefined) {
@@ -43,6 +44,16 @@ const sortColumns: { key: NasdaqSortKey; label: string; detail?: string }[] = [
 ]
 
 export default function NasdaqPremium() {
+  const [historicalHighs, setHistoricalHighs] = useState<Record<string, number>>({})
+  const refreshHighs = useCallback(async () => {
+    const results = await Promise.allSettled(funds.map(async fund => ({ code: fund.code, high: await fetchHistoricalHigh(fund.code) })))
+    setHistoricalHighs(Object.fromEntries(results.flatMap(result => result.status === 'fulfilled' ? [[result.value.code, result.value.high]] : [])))
+  }, [])
+  useEffect(() => { void refreshHighs() }, [refreshHighs])
+  const drawdownValue = (code: string) => {
+    const value = drawdownPercent(quotes[code]?.price, historicalHighs[code])
+    return value == null ? '—' : `${value.toFixed(2)}%`
+  }
   const [performance, setPerformance] = useState<Record<string, NasdaqPerformance>>({})
   const [performanceLoading, setPerformanceLoading] = useState(true)
   const [performanceError, setPerformanceError] = useState(false)
@@ -195,7 +206,7 @@ export default function NasdaqPremium() {
 
         <div className="nasdaq-status" role="status">
           <div><span className="nasdaq-status-label">最近行情</span><strong>{timeLabel}</strong><span>北京时间 · ETF 交易时段每 5 分钟更新，盘后使用缓存</span></div>
-          <button type="button" onClick={() => { void refresh(true); void refreshPerformance() }} disabled={refreshing || performanceLoading}>{refreshing ? '刷新中…' : '立即刷新'}<span aria-hidden="true">↗</span></button>
+          <button type="button" onClick={() => { void refresh(true); void refreshPerformance(); void refreshHighs() }} disabled={refreshing || performanceLoading}>{refreshing ? '刷新中…' : '立即刷新'}<span aria-hidden="true">↗</span></button>
         </div>
         {error && <p className="nasdaq-error" role="alert">{error}。{available.length ? '当前显示上次成功获取的数据。' : '请稍后重试。'}</p>}
 
@@ -226,6 +237,7 @@ export default function NasdaqPremium() {
             <table><thead><tr><th scope="col">指标</th>{selectedFunds.map(fund => <th scope="col" key={fund.code}>{fund.name}<small>{fund.code}</small></th>)}</tr></thead>
               <tbody>
                 {comparisonRow('参考溢价', f => quotes[f.code] && `${quotes[f.code].premium.toFixed(2)}%`)}
+                {comparisonRow('距历史高点回撤', f => drawdownValue(f.code))}
                 {comparisonRow('现价', f => quotes[f.code]?.price.toFixed(3))}
                 {comparisonRow('日涨跌', f => performanceValue(quotes[f.code]?.change))}
                 {comparisonRow('IOPV', f => quotes[f.code]?.iopv.toFixed(4))}
@@ -265,6 +277,7 @@ export default function NasdaqPremium() {
                 <col className="nasdaq-col-fee" />
                 <col className="nasdaq-col-performance" />
                 <col className="nasdaq-col-gap" />
+                <col className="nasdaq-col-drawdown" />
               </colgroup>
               <thead><tr>
                 <th scope="col">基金 / 代码</th>
@@ -296,6 +309,7 @@ export default function NasdaqPremium() {
                 <th scope="col" aria-sort={sort.key === 'ytdGap' ? sort.direction === 'asc' ? 'ascending' : 'descending' : 'none'}>
                   <button type="button" className={`nasdaq-table-sort${sort.key === 'ytdGap' ? ' active' : ''}`} onClick={() => toggleSort('ytdGap')} aria-label={`按较纳指YTD涨幅差${sort.key === 'ytdGap' && sort.direction === 'desc' ? '升序' : '降序'}排列`}><span>较纳指 YTD<small>百分点</small></span><span aria-hidden="true">{sort.key === 'ytdGap' ? sort.direction === 'asc' ? '↑' : '↓' : '↕'}</span></button>
                 </th>
+              <th scope="col">距历史高点回撤<small>%</small></th>
               </tr></thead>
               <tbody>{sortedFunds.map((fund, index) => {
                 const quote = quotes[fund.code]
@@ -312,6 +326,7 @@ export default function NasdaqPremium() {
                     <small>{performance[fund.code] ? `截至 ${performance[fund.code].date}` : '暂无数据'}</small>
                   </td>
                   <td className={`nasdaq-gap-cell ${performanceClass(nasdaqYtdGap(performance[fund.code], marketQuotes.index))}`}><strong>{gapValue(nasdaqYtdGap(performance[fund.code], marketQuotes.index), false)}</strong></td>
+                  <td><strong>{drawdownValue(fund.code)}</strong></td>
                 </tr>
               })}</tbody>
             </table>
@@ -332,6 +347,7 @@ export default function NasdaqPremium() {
                       <div className="nasdaq-card-price"><span>现价 / 日涨跌</span><strong>{quote?.price.toFixed(3) ?? '—'}</strong><small className={quote && quote.change >= 0 ? 'nasdaq-up' : 'nasdaq-down'}>{quote ? `${quote.change > 0 ? '+' : ''}${quote.change.toFixed(2)}%` : '—'}</small>{extremeBadge(changeExtremes[fund.code])}</div>
                     </div>
                     <dl className="nasdaq-card-facts">
+                      <div><dt>距历史高点回撤</dt><dd>{drawdownValue(fund.code)}</dd></div>
                       <div><dt>IOPV · 盘中参考净值</dt><dd>{quote?.iopv.toFixed(4) ?? '—'}</dd></div>
                       <div><dt>估算规模 · 亿元</dt><dd>{quote?.size.toFixed(2) ?? '—'}</dd></div>
                       <div><dt>成交额 · 亿元</dt><dd>{quote?.turnover.toFixed(2) ?? '—'}</dd>{extremeBadge(turnoverExtremes[fund.code])}</div>
@@ -355,6 +371,7 @@ export default function NasdaqPremium() {
           <span>阅读提示 / DATA NOTES</span>
           <p>参考溢价 = 现价 ÷ 报价 IOPV − 1；估算规模 = 基金份额 × IOPV。费率为静态参考值，非实时数据且不含券商佣金，请以基金正式披露为准。</p>
           <p>ETF 行情来自腾讯公开报价，交易时段页面可见时每 5 分钟更新；休市后优先使用浏览器及数据库快照，不再周期性请求 ETF 实时行情。请以“行情时间”为准。IOPV 是盘中参考净值，并非正式基金净值。</p>
+          <p>距历史高点回撤 =（历史最高价 − 现价）÷ 历史最高价 × 100%。高点取 Yahoo Finance 可用全历史日内最高价（拆股调整，不含分红再投资）；创新高显示 0.00%，历史数据缺失显示 —。</p>
           <p>仅供参考，不构成投资建议。</p>
         </footer>
       </div>

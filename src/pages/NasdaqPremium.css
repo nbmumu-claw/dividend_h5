@@ -69,7 +69,7 @@
 
 .nasdaq-table-scroll { display: none; overflow-x: auto; border: 1px solid #e5e7eb; border-radius: 12px; background: #fff; }
 .nasdaq-table { width: 100%; min-width: 0; border-collapse: separate; border-spacing: 0; table-layout: fixed; font-variant-numeric: tabular-nums; }
-.nasdaq-col-fund { width: 18%; }
+.nasdaq-col-fund { width: 16%; }
 .nasdaq-col-price { width: 7%; }
 .nasdaq-col-premium { width: 7%; }
 .nasdaq-col-iopv { width: 7%; }
@@ -175,7 +175,7 @@
 }
 
 .nasdaq-performance-note { margin: 0 0 18px; color: #6b7280; font-size: 12px; line-height: 1.7; }
-.nasdaq-col-performance { width: 32%; }
+.nasdaq-col-performance { width: 27%; }
 .nasdaq-col-gap { width: 7%; }
 .nasdaq-performance-values { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); align-items: center; gap: 0; }
 .nasdaq-performance-heading > span { display: block; margin-bottom: 10px; text-align: center; }
@@ -247,3 +247,5 @@
   .nasdaq-compare-insights dl > div { display: grid; grid-template-columns: 6em 1fr; align-items: baseline; gap: 4px; }
   .nasdaq-compare-insights dd { margin: 0; }
 }
+
+.nasdaq-col-drawdown { width: 7%; }
