@@ -151,7 +151,7 @@ export default function NasdaqPremium() {
     return () => window.clearInterval(timer)
   }, [refresh])
 
-  const sortedFunds = useMemo(() => [...funds].sort((a, b) => compareNasdaqFunds(a, b, quotes, sort, performance, marketQuotes.index)), [quotes, sort, performance, marketQuotes.index])
+  const sortedFunds = useMemo(() => [...funds].sort((a, b) => compareNasdaqFunds(a, b, quotes, sort, performance, marketQuotes.index, historicalHighs)), [quotes, sort, performance, marketQuotes.index, historicalHighs])
   const changeExtremes = useMemo(() => dailyQuoteExtremes(quotes, 'change'), [quotes])
   const turnoverExtremes = useMemo(() => dailyQuoteExtremes(quotes, 'turnover'), [quotes])
   const extremeBadge = (value: '最高' | '最低' | undefined) => value && <span className="nasdaq-extreme-badge">当日{value}</span>
@@ -253,7 +253,7 @@ export default function NasdaqPremium() {
             </table>
           </dialog>
           <div className="nasdaq-sort-bar" role="group" aria-label="基金排序方式">
-            {[...sortColumns, ...performancePeriods.map(period => ({ ...period, detail: '业绩趋势' })), { key: 'ytdGap' as const, label: '较纳指 YTD', detail: '百分点差' }].map(column => <button
+            {[...sortColumns, ...performancePeriods.map(period => ({ ...period, detail: '业绩趋势' })), { key: 'ytdGap' as const, label: '较纳指 YTD', detail: '百分点差' }, { key: 'drawdown' as const, label: '距历史高点回撤', detail: '%' }].map(column => <button
               type="button"
               key={column.key}
               className={`nasdaq-sort${sort.key === column.key ? ' active' : ''}`}
@@ -309,7 +309,9 @@ export default function NasdaqPremium() {
                 <th scope="col" aria-sort={sort.key === 'ytdGap' ? sort.direction === 'asc' ? 'ascending' : 'descending' : 'none'}>
                   <button type="button" className={`nasdaq-table-sort${sort.key === 'ytdGap' ? ' active' : ''}`} onClick={() => toggleSort('ytdGap')} aria-label={`按较纳指YTD涨幅差${sort.key === 'ytdGap' && sort.direction === 'desc' ? '升序' : '降序'}排列`}><span>较纳指 YTD<small>百分点</small></span><span aria-hidden="true">{sort.key === 'ytdGap' ? sort.direction === 'asc' ? '↑' : '↓' : '↕'}</span></button>
                 </th>
-              <th scope="col">距历史高点回撤<small>%</small></th>
+                <th scope="col" aria-sort={sort.key === 'drawdown' ? sort.direction === 'asc' ? 'ascending' : 'descending' : 'none'}>
+                  <button type="button" className={`nasdaq-table-sort${sort.key === 'drawdown' ? ' active' : ''}`} onClick={() => toggleSort('drawdown')} aria-label={`按距历史高点回撤${sort.key === 'drawdown' && sort.direction === 'desc' ? '升序' : '降序'}排列`}><span>距历史高点回撤<small>%</small></span><span aria-hidden="true">{sort.key === 'drawdown' ? sort.direction === 'asc' ? '↑' : '↓' : '↕'}</span></button>
+                </th>
               </tr></thead>
               <tbody>{sortedFunds.map((fund, index) => {
                 const quote = quotes[fund.code]

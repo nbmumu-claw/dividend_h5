@@ -112,3 +112,16 @@ describe('YTD gap to Nasdaq', () => {
     }
   })
 })
+
+
+describe('historical high drawdown sorting', () => {
+  const funds = ['513110', '513111', '513112', '513113'].map(code => ({ code, manage: 0, custody: 0 }))
+  const quotes = parseNasdaqQuotes(quote('513110', { 3: '80' }) + quote('513111', { 3: '110' }) + quote('513112'))
+  it.each(['asc', 'desc'] as const)('sorts %s with new highs at zero and unavailable data last', direction => {
+    const highs = { '513110': 100, '513111': 100, '513113': 100 }
+    const sorted = [...funds].sort((a, b) => compareNasdaqFunds(a, b, quotes, { key: 'drawdown', direction }, {}, null, highs))
+    expect(sorted.map(fund => fund.code)).toEqual(direction === 'asc'
+      ? ['513111', '513110', '513112', '513113']
+      : ['513110', '513111', '513112', '513113'])
+  })
+})

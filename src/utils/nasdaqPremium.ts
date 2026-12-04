@@ -1,3 +1,4 @@
+import { drawdownPercent } from './nasdaqDrawdown'
 import type { NasdaqMarketQuote } from './nasdaqMarket'
 import type { NasdaqPerformance, PerformanceKey } from './nasdaqPerformance'
 
@@ -12,7 +13,7 @@ export type NasdaqQuote = {
   tradeTime: string
 }
 
-export type NasdaqSortKey = 'change' | 'premium' | 'iopv' | 'size' | 'turnover' | 'fee' | 'ytdGap' | PerformanceKey
+export type NasdaqSortKey = 'change' | 'premium' | 'iopv' | 'size' | 'turnover' | 'fee' | 'ytdGap' | 'drawdown' | PerformanceKey
 export type NasdaqSort = { key: NasdaqSortKey; direction: 'asc' | 'desc' }
 
 export function dailyQuoteExtremes(quotes: Record<string, NasdaqQuote>, key: 'change' | 'turnover'): Record<string, '最高' | '最低'> {
@@ -54,8 +55,10 @@ export function compareNasdaqFunds(
   sort: NasdaqSort,
   performance: Record<string, NasdaqPerformance> = {},
   index?: NasdaqMarketQuote | null,
+  historicalHighs: Record<string, number> = {},
 ): number {
   const value = (fund: { code: string; manage: number; custody: number }) => {
+    if (sort.key === 'drawdown') return drawdownPercent(quotes[fund.code]?.price, historicalHighs[fund.code])
     if (sort.key === 'ytdGap') return nasdaqYtdGap(performance[fund.code], index)
     if (sort.key === 'fee') return fund.manage + fund.custody
     if (sort.key === 'week' || sort.key === 'month' || sort.key === 'quarter' || sort.key === 'year' || sort.key === 'ytd') {
